@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Checkout — Тестовая оплата</title>
+  <title>Checkout — Google Pay / Apple Pay</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://js.stripe.com/v3/"></script>
   <style>
     :root {
       --bg: #0c0f14;
@@ -12,7 +13,8 @@
       --text: #f3f6fb;
       --muted: #9aa4b2;
       --accent: #3b82f6;
-      --accent-2: #22c55e;
+      --ok: #22c55e;
+      --warn: #f59e0b;
       --border: #252c3a;
     }
     * { box-sizing: border-box; }
@@ -25,113 +27,72 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 16px;
     }
-    .box {
+    .card {
       width: 100%;
       max-width: 440px;
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 22px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0,0,0,.45);
     }
-    .badge {
-      display: inline-block;
-      font-size: 11px;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: rgba(59, 130, 246, 0.16);
-      color: #93c5fd;
-      margin-bottom: 12px;
-    }
-    h1 {
-      font-size: 21px;
-      margin: 0 0 6px;
-      line-height: 1.25;
-    }
-    .muted {
-      color: var(--muted);
-      font-size: 13.5px;
-      margin: 0 0 16px;
-      line-height: 1.45;
-    }
-    .summary {
-      border-top: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 0;
-      margin-bottom: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    .muted { color: var(--muted); font-size: 13px; line-height: 1.45; }
+    .box {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 12px;
+      background: #0f131b;
+      border: 1px solid var(--border);
       font-size: 14px;
     }
-    .row {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .row span { color: var(--muted); }
+    .row { display: flex; justify-content: space-between; margin: 6px 0; }
     button {
       width: 100%;
-      border: 0;
+      margin-top: 10px;
+      padding: 12px 14px;
       border-radius: 12px;
-      padding: 13px 16px;
+      border: 1px solid var(--border);
       font-size: 15px;
       font-weight: 600;
       cursor: pointer;
-      margin-bottom: 10px;
-      transition: transform 0.08s ease, opacity 0.15s ease;
+      color: var(--text);
+      background: #1d2433;
     }
-    button:active { transform: scale(0.99); }
-    .apple { background: #ffffff; color: #0b0d12; }
-    .google { background: #1f2937; color: #ffffff; border: 1px solid #374151; }
-    .card { background: var(--accent); color: #ffffff; }
+    .primary { background: var(--accent); border-color: transparent; }
+    .ok { background: var(--ok); color: #07130b; border-color: transparent; }
     .status {
-      margin-top: 6px;
-      font-size: 12.5px;
-      color: var(--muted);
-      line-height: 1.45;
-      word-break: break-word;
-    }
-    .ok { color: #86efac; }
-    .code-box {
-      margin-top: 10px;
-      background: #0d1017;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12px;
-      color: #cbd5e1;
-      display: none;
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--warn);
+      min-height: 18px;
       white-space: pre-wrap;
     }
+    #payment-request-button { margin-top: 12px; }
   </style>
 </head>
 <body>
-  <div class="box">
-    <div class="badge">Replit Checkout · Тест без ФОП</div>
-    <h1 id="title">Товар</h1>
-    <p class="muted">
-      Демо-экран оплаты для Telegram WebApp: реального списания с карты нет,
-      данные заказа передаются в бота.
-    </p>
+  <div class="card">
+    <h1>Оплата заказа</h1>
+    <div class="muted" id="platform-info">Определяем устройство...</div>
 
-    <div class="summary">
-      <div class="row"><span>ID товара</span><strong id="pid">#0</strong></div>
-      <div class="row"><span>К учёту</span><strong id="price">1 ⭐</strong></div>
-      <div class="row"><span>Режим</span><strong>Demo / Sandbox</strong></div>
+    <div class="box">
+      <div class="row"><span>Товар</span><strong id="title">Товар</strong></div>
+      <div class="row"><span>ID</span><span id="pid">0</span></div>
+      <div class="row"><span>Учёт (Stars)</span><span id="stars">0 ⭐</span></div>
+      <div class="row"><span>Сумма (EUR, тест)</span><span id="eur">1.00 €</span></div>
     </div>
 
-    <button class="apple" id="btnApple"> Apple Pay (тест)</button>
-    <button class="google" id="btnGoogle">G Google Pay (тест)</button>
-    <button class="card" id="btnCard">💳 Банковская карта (тест)</button>
+    <!-- Нативная кнопка Google Pay / Apple Pay от Stripe -->
+    <div id="payment-request-button"></div>
 
-    <div class="status" id="status">Выберите способ оплаты.</div>
-    <div class="code-box" id="payloadBox"></div>
+    <!-- Запасные кнопки для теста без подключённого бэкенда -->
+    <button class="primary" id="btn-sim-wallet" type="button">Тест кошелька устройства</button>
+    <button class="ok" id="btn-sim-card" type="button">Тест карты (без списания)</button>
+
+    <div class="status" id="status"></div>
   </div>
 
   <script>
@@ -141,46 +102,123 @@
       tg.expand();
     }
 
-    const params = new URLSearchParams(window.location.search);
-    const pid = params.get("pid") || "0";
-    const stars = params.get("stars") || "1";
-    const title = params.get("title") || ("Товар #" + pid);
+    const params = new URLSearchParams(location.search);
+    const pid = Number(params.get("pid") || 1);
+    const stars = Number(params.get("stars") || 1);
+    const title = params.get("title") || "Тестовый товар";
+    const amountCents = Number(params.get("amount_cents") || Math.max(100, stars * 100));
+    const stripePk = params.get("pk") || ""; // например pk_test_...
+    const backendUrl = params.get("api") || ""; // например https://your-domain.example
 
+    const ua = navigator.userAgent || "";
+    const isIOS = /iPhone|iPad|iPod/i.test(ua);
+    const isAndroid = /Android/i.test(ua);
+    const walletName = isIOS ? "Apple Pay" : isAndroid ? "Google Pay" : "Card / Wallet";
+
+    document.getElementById("platform-info").textContent =
+      `Устройство: ${walletName} · Режим: ${stripePk && backendUrl ? "Stripe LIVE/TEST" : "Симуляция (без шлюза)"}`;
     document.getElementById("title").textContent = title;
-    document.getElementById("pid").textContent = "#" + pid;
-    document.getElementById("price").textContent = stars + " ⭐ (тест)";
+    document.getElementById("pid").textContent = String(pid);
+    document.getElementById("stars").textContent = `${stars} ⭐`;
+    document.getElementById("eur").textContent = `${(amountCents / 100).toFixed(2)} €`;
+    document.getElementById("btn-sim-wallet").textContent = `Тест ${walletName} (симуляция)`;
 
-    async function sendCheckout(method) {
-      const statusEl = document.getElementById("status");
-      const boxEl = document.getElementById("payloadBox");
+    const statusEl = document.getElementById("status");
+    const setStatus = (msg) => { statusEl.textContent = msg; };
 
-      const payloadObj = {
-        type: "checkout_sim",
-        pid: Number(pid) || 0,
-        stars: Number(stars) || 0,
-        title: title,
-        method: method,
-        timestamp: new Date().toISOString()
-      };
-      const payloadStr = JSON.stringify(payloadObj);
+    // 1. Попытка подключить реальный Payment Request (Google Pay / Apple Pay) через Stripe
+    async function initStripeWallet() {
+      if (!stripePk || !backendUrl || !window.Stripe) return;
+      try {
+        const stripe = window.Stripe(stripePk);
+        const pr = stripe.paymentRequest({
+          country: "SK",
+          currency: "eur",
+          total: { label: title, amount: amountCents },
+          requestPayerName: true,
+          requestPayerEmail: true,
+        });
 
-      statusEl.className = "status ok";
-      statusEl.textContent = "Подтверждение сформировано (" + method + ").";
-      boxEl.style.display = "block";
-      boxEl.textContent = payloadStr;
+        const canMake = await pr.canMakePayment();
+        if (!canMake) {
+          setStatus(`${walletName} недоступен в этом WebView/браузере. Используйте тестовые кнопки ниже.`);
+          return;
+        }
 
-      if (tg && typeof tg.sendData === "function" && tg.initDataUnsafe && tg.initDataUnsafe.user) {
-        tg.sendData(payloadStr);
-        setTimeout(() => tg.close(), 250);
-      } else {
-        statusEl.className = "status";
-        statusEl.textContent = "Страница открыта вне Telegram WebApp — payload показан ниже.";
+        const elements = stripe.elements();
+        const prButton = elements.create("paymentRequestButton", { paymentRequest: pr });
+        prButton.mount("#payment-request-button");
+
+        pr.on("paymentmethod", async (ev) => {
+          try {
+            const resp = await fetch(`${backendUrl}/create-intent`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                pid,
+                title,
+                amount_cents: amountCents,
+                user_id: tg?.initDataUnsafe?.user?.id || 0,
+                username: tg?.initDataUnsafe?.user?.username || "",
+                wallet: walletName,
+              }),
+            });
+            const data = await resp.json();
+            if (!data.clientSecret) {
+              ev.complete("fail");
+              setStatus("Ошибка сервера: нет clientSecret.");
+              return;
+            }
+            const { error } = await stripe.confirmCardPayment(
+              data.clientSecret,
+              { payment_method: ev.paymentMethod.id },
+              { handleActions: false }
+            );
+            if (error) {
+              ev.complete("fail");
+              setStatus(`Ошибка оплаты: ${error.message}`);
+              return;
+            }
+            ev.complete("success");
+            setStatus(`Оплата ${walletName} подтверждена. Ожидайте выдачу в боте.`);
+          } catch (err) {
+            ev.complete("fail");
+            setStatus(`Сбой запроса: ${err.message}`);
+          }
+        });
+      } catch (e) {
+        setStatus(`Stripe init: ${e.message}`);
       }
     }
+    initStripeWallet();
 
-    document.getElementById("btnApple").addEventListener("click", () => sendCheckout("APPLE_PAY_WEB_TEST"));
-    document.getElementById("btnGoogle").addEventListener("click", () => sendCheckout("GOOGLE_PAY_WEB_TEST"));
-    document.getElementById("btnCard").addEventListener("click", () => sendCheckout("CARD_WEB_TEST"));
+    // 2. Безопасная отправка в Telegram WebApp (без вылета при отсутствии tg)
+    function sendSim(method) {
+      const payload = JSON.stringify({
+        type: "checkout_sim",
+        pid,
+        stars,
+        method,
+        platform: walletName,
+      });
+      if (tg && typeof tg.sendData === "function") {
+        try {
+          tg.sendData(payload);
+          return;
+        } catch (e) {
+          setStatus(`Ошибка sendData: ${e.message}`);
+          return;
+        }
+      }
+      setStatus(`Открыто вне Telegram WebApp. Payload: ${payload}`);
+    }
+
+    document.getElementById("btn-sim-wallet").addEventListener("click", () => {
+      sendSim(isIOS ? "APPLE_PAY_SIM" : isAndroid ? "GOOGLE_PAY_SIM" : "WALLET_SIM");
+    });
+    document.getElementById("btn-sim-card").addEventListener("click", () => {
+      sendSim("CARD_SIM");
+    });
   </script>
 </body>
 </html>
