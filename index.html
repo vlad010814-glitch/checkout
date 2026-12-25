@@ -3,18 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>World Bump Map — Live</title>
+  <title>World Bump Map — Reliable Live</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body, #map { width: 100%; height: 100%; background: #0d1117; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
-
     .leaflet-container { background: #0d1117; }
-    .leaflet-control-attribution { font-size: 9px !important; opacity: 0.55; }
 
-    /* Верхняя панель */
     .top-bar {
       position: fixed; top: 12px; left: 12px; right: 12px; z-index: 1000;
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -22,155 +19,58 @@
     }
     .glass-pill {
       pointer-events: auto;
-      background: rgba(18, 22, 30, 0.78);
+      background: rgba(18, 22, 30, 0.86);
       backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: #fff;
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 600;
-      display: flex; align-items: center; gap: 8px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #fff; padding: 8px 13px; border-radius: 999px;
+      font-size: 12px; font-weight: 600;
+      display: flex; align-items: center; gap: 7px;
+      cursor: pointer; text-decoration: none;
     }
-    .live-dot {
-      width: 8px; height: 8px; border-radius: 50%; background: #22c55e;
-      box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
-      animation: pulse 1.8s infinite;
-    }
-    .live-dot.ghost { background: #94a3b8; animation: none; }
-    @keyframes pulse {
-      0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
-      70% { box-shadow: 0 0 0 9px rgba(34, 197, 94, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
-    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }
+    .dot.warn { background: #f59e0b; }
 
-    /* Кнопки справа */
     .fab-stack {
-      position: fixed; right: 12px; bottom: 92px; z-index: 1000;
+      position: fixed; right: 12px; bottom: 94px; z-index: 1000;
       display: flex; flex-direction: column; gap: 10px;
     }
     .fab {
       width: 46px; height: 46px; border-radius: 50%;
-      background: rgba(18, 22, 30, 0.85);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      color: #fff; font-size: 20px;
-      display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
-      cursor: pointer;
+      background: rgba(18, 22, 30, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fff; font-size: 19px; cursor: pointer;
     }
 
-    /* Нижняя карусель друзей */
     .bottom-dock {
       position: fixed; left: 12px; right: 12px; bottom: 14px; z-index: 1000;
-      display: flex; gap: 10px; overflow-x: auto; padding: 8px 10px;
-      background: rgba(18, 22, 30, 0.82);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      display: flex; gap: 8px; overflow-x: auto; padding: 8px 10px;
+      background: rgba(18, 22, 30, 0.88);
       border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 22px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-      scrollbar-width: none;
+      border-radius: 20px; scrollbar-width: none;
     }
     .bottom-dock::-webkit-scrollbar { display: none; }
+    .chip {
+      flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
+      padding: 6px 12px 6px 6px; border-radius: 999px;
+      background: rgba(255,255,255,0.07); color: #fff; cursor: pointer; font-size: 12px;
+    }
 
-    .friend-chip {
-      flex: 0 0 auto;
-      display: flex; align-items: center; gap: 8px;
-      padding: 6px 12px 6px 6px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      color: #fff; cursor: pointer;
-      transition: transform 0.15s ease, background 0.15s ease;
-    }
-    .friend-chip:active { transform: scale(0.95); }
-    .friend-chip .ava {
-      width: 34px; height: 34px; border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 18px; background: #1e293b; border: 2px solid #38bdf8;
-    }
-    .friend-chip .meta { display: flex; flex-direction: column; line-height: 1.15; }
-    .friend-chip .name { font-size: 12px; font-weight: 700; }
-    .friend-chip .city { font-size: 10px; color: #94a3b8; }
-
-    /* Кастомные маркеры на карте */
-    .bump-marker {
-      position: relative;
-      display: flex; flex-direction: column; align-items: center;
-      transform: translate(-50%, -50%);
-    }
+    .bump-marker { position: relative; transform: translate(-50%, -50%); text-align: center; }
     .bump-avatar {
-      width: 48px; height: 48px; border-radius: 50%;
-      background: #161b22;
-      border: 3px solid #38bdf8;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 24px;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
-      transition: transform 0.2s ease;
-    }
-    .bump-avatar.me { border-color: #22c55e; }
-    .bump-badge {
-      position: absolute; top: -6px; right: -8px;
-      background: #0f172a; color: #e2e8f0;
-      border: 1px solid rgba(255,255,255,0.2);
-      border-radius: 999px;
-      font-size: 10px; font-weight: 700;
-      padding: 1px 5px;
+      width: 46px; height: 46px; border-radius: 50%;
+      background: #161b22; border: 3px solid #38bdf8;
+      display: flex; align-items: center; justify-content: center; font-size: 22px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.5);
     }
     .bump-label {
-      margin-top: 4px;
-      background: rgba(15, 23, 42, 0.88);
-      color: #fff;
-      font-size: 11px; font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 999px;
-      white-space: nowrap;
-      border: 1px solid rgba(255,255,255,0.12);
+      margin-top: 3px; background: rgba(15,23,42,0.92); color: #fff;
+      font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
     }
 
-    /* Карточка выбранного друга */
-    .profile-card {
-      position: fixed; left: 12px; right: 12px; bottom: 88px; z-index: 1001;
-      background: rgba(18, 22, 30, 0.94);
-      backdrop-filter: blur(18px);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 22px;
-      padding: 14px 16px;
-      color: #fff;
-      display: none;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
-    }
-    .profile-card.open { display: block; animation: slideUp 0.2s ease; }
-    @keyframes slideUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
-    .profile-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-    .profile-info { display: flex; align-items: center; gap: 12px; }
-    .profile-ava { width: 46px; height: 46px; border-radius: 50%; background: #1e293b; border: 2px solid #38bdf8; display: flex; align-items: center; justify-content: center; font-size: 24px; }
-    .profile-title { font-size: 15px; font-weight: 700; }
-    .profile-sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
-    .close-btn { background: rgba(255,255,255,0.1); border: none; color: #fff; width: 30px; height: 30px; border-radius: 50%; font-size: 16px; cursor: pointer; }
-    .action-row { display: flex; gap: 8px; }
-    .btn {
-      flex: 1; padding: 10px; border-radius: 14px; border: none;
-      font-size: 13px; font-weight: 700; cursor: pointer;
-    }
-    .btn-primary { background: #38bdf8; color: #0b1120; }
-    .btn-secondary { background: rgba(255,255,255,0.1); color: #fff; }
-
-    /* Анимация Bump / Wave */
-    .wave-burst {
-      position: fixed; left: 50%; top: 50%; z-index: 2000;
-      font-size: 54px; pointer-events: none;
-      transform: translate(-50%, -50%) scale(0.4);
-      animation: burst 0.9s ease-out forwards;
-    }
-    @keyframes burst {
-      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.5); }
-      60% { opacity: 1; transform: translate(-50%, -85%) scale(1.4); }
-      100% { opacity: 0; transform: translate(-50%, -130%) scale(1.7); }
+    .status-toast {
+      position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 1002;
+      background: rgba(15,23,42,0.92); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.14);
+      padding: 6px 12px; border-radius: 999px; font-size: 11px; display: none;
     }
   </style>
 </head>
@@ -178,192 +78,192 @@
   <div id="map"></div>
 
   <div class="top-bar">
-    <div class="glass-pill" id="livePill" onclick="fitWorld()">
-      <span class="live-dot" id="liveDot"></span>
-      <span>🌍 Весь мир · <span id="onlineCount">5</span> онлайн</span>
+    <div class="glass-pill" onclick="fitWorld()">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">Карта мира · загрузка...</span>
     </div>
-    <button class="glass-pill" id="ghostBtn" onclick="toggleGhost()">👁 Виден</button>
+    <div style="display:flex;gap:6px;">
+      <button class="glass-pill" onclick="cycleLayer()">🗺 Слой</button>
+      <a class="glass-pill" href="https://vlad010814-glitch.github.io/checkout/" target="_blank">💳 Checkout</a>
+    </div>
   </div>
 
   <div class="fab-stack">
-    <button class="fab" title="Весь мир" onclick="fitWorld()">🌍</button>
     <button class="fab" title="Моя геопозиция" onclick="locateMe()">📍</button>
+    <button class="fab" title="Весь мир" onclick="fitWorld()">🌍</button>
   </div>
 
-  <div class="profile-card" id="profileCard">
-    <div class="profile-head">
-      <div class="profile-info">
-        <div class="profile-ava" id="cardAva">😎</div>
-        <div>
-          <div class="profile-title" id="cardName">Имя</div>
-          <div class="profile-sub" id="cardSub">Город · Статус · 🔋 90%</div>
-        </div>
-      </div>
-      <button class="close-btn" onclick="closeCard()">✕</button>
-    </div>
-    <div class="action-row">
-      <button class="btn btn-primary" onclick="sendBump('👋')">👋 Помахать</button>
-      <button class="btn btn-secondary" onclick="sendBump('🔥')">🔥 Bump!</button>
-    </div>
-  </div>
-
-  <div class="bottom-dock" id="bottomDock"></div>
+  <div class="status-toast" id="toast"></div>
+  <div class="bottom-dock" id="dock"></div>
 
   <script>
+    const ADMIN_ID = 1336750599;
+    const FIREBASE_DB_URL = 'https://music-191d1-default-rtdb.firebaseio.com';
+
     const tg = window.Telegram && window.Telegram.WebApp;
-    if (tg) {
-      tg.ready();
-      tg.expand();
-      if (tg.setHeaderColor) tg.setHeaderColor('#0d1117');
-      if (tg.setBackgroundColor) tg.setBackgroundColor('#0d1117');
-    }
+    if (tg) { tg.ready(); tg.expand(); }
 
     const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
-    const myName = tgUser ? (tgUser.first_name || 'Я') : 'Ты';
+    const myId = tgUser ? String(tgUser.id) : 'me_local';
+    const myName = tgUser ? (tgUser.first_name || 'Ты') : 'Ты';
 
-    // Инициализация карты ВСЕГО МИРА
     const map = L.map('map', {
       zoomControl: false,
       worldCopyJump: true,
       minZoom: 2,
       maxZoom: 18
-    }).setView([30, 15], 2.5);
+    }).setView([35, 18], 2.3);
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-      subdomains: 'abcd',
-      maxZoom: 19
-    }).addTo(map);
-
-    // Друзья по всему миру (демо-режим, потом легко подключить Firebase Realtime DB)
-    const friends = [
-      { id: 'me', name: myName, emoji: '😎', city: 'Братислава, SK', status: 'Онлайн', battery: 96, lat: 48.1486, lng: 17.1077, isMe: true, color: '#22c55e' },
-      { id: 'f1', name: 'Макс', emoji: '🚀', city: 'Нью-Йорк, US', status: 'В метро', battery: 82, lat: 40.7128, lng: -74.0060, color: '#38bdf8' },
-      { id: 'f2', name: 'Аня', emoji: '🌸', city: 'Токио, JP', status: 'Пьёт матча', battery: 64, lat: 35.6762, lng: 139.6503, color: '#f472b6' },
-      { id: 'f3', name: 'Олег', emoji: '☕', city: 'Лондон, UK', status: 'На работе', battery: 71, lat: 51.5072, lng: -0.1276, color: '#fbbf24' },
-      { id: 'f4', name: 'Катя', emoji: '🏄‍♀️', city: 'Сидней, AU', status: 'На пляже', battery: 48, lat: -33.8688, lng: 151.2093, color: '#a78bfa' },
-      { id: 'f5', name: 'Дима', emoji: '🎧', city: 'Киев, UA', status: 'Слушает музыку', battery: 89, lat: 50.4501, lng: 30.5234, color: '#fb923c' }
+    const layers = [
+      {
+        name: 'OSM Standard',
+        url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        opts: { maxZoom: 19, attribution: '&copy; OpenStreetMap' }
+      },
+      {
+        name: 'Carto Dark',
+        url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+        opts: { subdomains: 'abcd', maxZoom: 19, attribution: '&copy; CARTO' }
+      },
+      {
+        name: 'Esri World Imagery',
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        opts: { maxZoom: 18, attribution: '&copy; Esri' }
+      }
     ];
 
-    let ghostMode = false;
-    let selectedFriend = null;
+    let layerIdx = 0;
+    let currentTileLayer = null;
+    let tileErrors = 0;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3500);
+    }
+
+    function setLayer(idx) {
+      layerIdx = idx % layers.length;
+      if (currentTileLayer) map.removeLayer(currentTileLayer);
+      const l = layers[layerIdx];
+      tileErrors = 0;
+      currentTileLayer = L.tileLayer(l.url, l.opts);
+      currentTileLayer.on('tileerror', () => {
+        tileErrors++;
+        if (tileErrors >= 6) {
+          showToast(`Слой ${l.name} недоступен, переключаю...`);
+          setLayer(layerIdx + 1);
+        }
+      });
+      currentTileLayer.addTo(map);
+      document.getElementById('statusText').textContent = `Карта · ${l.name}`;
+    }
+
+    function cycleLayer() {
+      setLayer(layerIdx + 1);
+    }
+
+    fetch('https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json')
+      .then(r => r.ok ? r.json() : null)
+      .then(geo => {
+        if (!geo) return;
+        L.geoJSON(geo, {
+          style: {
+            color: '#38bdf8',
+            weight: 0.7,
+            opacity: 0.45,
+            fillColor: '#1e293b',
+            fillOpacity: 0.25
+          }
+        }).addTo(map);
+      })
+      .catch(() => {});
+
+    const fallbackFriends = {
+      [myId]: { id: myId, name: Number(myId) === ADMIN_ID ? `${myName} 👑` : myName, emoji: '😎', city: 'Братислава', lat: 48.1486, lng: 17.1077, color: '#22c55e' },
+      f1: { id: 'f1', name: 'Макс', emoji: '🚀', city: 'Нью-Йорк', lat: 40.7128, lng: -74.0060, color: '#38bdf8' },
+      f2: { id: 'f2', name: 'Аня', emoji: '🌸', city: 'Токио', lat: 35.6762, lng: 139.6503, color: '#f472b6' },
+      f3: { id: 'f3', name: 'Олег', emoji: '☕', city: 'Лондон', lat: 51.5072, lng: -0.1276, color: '#fbbf24' },
+      f4: { id: 'f4', name: 'Киев', emoji: '🎧', city: 'Киев', lat: 50.4501, lng: 30.5234, color: '#fb923c' }
+    };
+
+    let users = { ...fallbackFriends };
     const markers = {};
 
-    function createIcon(f) {
-      const html = `
-        <div class="bump-marker">
-          <div class="bump-avatar ${f.isMe ? 'me' : ''}" style="border-color:${f.color}">
-            ${f.emoji}
-            <span class="bump-badge">${f.battery}%</span>
-          </div>
-          <div class="bump-label">${f.name}</div>
-        </div>
-      `;
-      return L.divIcon({ className: '', html, iconSize: [0, 0] });
-    }
-
-    function renderDock() {
-      const dock = document.getElementById('bottomDock');
-      dock.innerHTML = friends.map(f => `
-        <div class="friend-chip" onclick="focusFriend('${f.id}')">
-          <div class="ava" style="border-color:${f.color}">${f.emoji}</div>
-          <div class="meta">
-            <span class="name">${f.name}</span>
-            <span class="city">${f.city}</span>
-          </div>
-        </div>
-      `).join('');
-      document.getElementById('onlineCount').textContent = ghostMode ? friends.length - 1 : friends.length;
-    }
-
-    friends.forEach(f => {
-      const m = L.marker([f.lat, f.lng], { icon: createIcon(f) }).addTo(map);
-      m.on('click', () => focusFriend(f.id));
-      markers[f.id] = m;
-    });
-
-    function focusFriend(id) {
-      const f = friends.find(x => x.id === id);
-      if (!f) return;
-      selectedFriend = f;
-      map.flyTo([f.lat, f.lng], 11, { duration: 1.1 });
-      document.getElementById('cardAva').textContent = f.emoji;
-      document.getElementById('cardAva').style.borderColor = f.color;
-      document.getElementById('cardName').textContent = f.name;
-      document.getElementById('cardSub').textContent = `${f.city} · ${f.status} · 🔋 ${f.battery}%`;
-      document.getElementById('profileCard').classList.add('open');
-      if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
-    }
-
-    function closeCard() {
-      document.getElementById('profileCard').classList.remove('open');
-      selectedFriend = null;
+    function renderUsers() {
+      const list = Object.values(users);
+      const ids = new Set(list.map(u => String(u.id)));
+      Object.keys(markers).forEach(k => {
+        if (!ids.has(k)) { map.removeLayer(markers[k]); delete markers[k]; }
+      });
+      list.forEach(u => {
+        const icon = L.divIcon({
+          className: '',
+          iconSize: [0, 0],
+          html: `<div class="bump-marker"><div class="bump-avatar" style="border-color:${u.color || '#38bdf8'}">${u.emoji || '🙂'}</div><div class="bump-label">${u.name}</div></div>`
+        });
+        if (!markers[u.id]) {
+          markers[u.id] = L.marker([u.lat, u.lng], { icon }).addTo(map);
+          markers[u.id].on('click', () => map.flyTo([u.lat, u.lng], 10));
+        } else {
+          markers[u.id].setLatLng([u.lat, u.lng]);
+        }
+      });
+      document.getElementById('dock').innerHTML = list.map(u =>
+        `<div class="chip" onclick="map.flyTo([${u.lat},${u.lng}],10)"><span>${u.emoji || '🙂'}</span><b>${u.name}</b><small style="color:#94a3b8">${u.city || ''}</small></div>`
+      ).join('');
     }
 
     function fitWorld() {
-      closeCard();
-      const bounds = L.latLngBounds(friends.map(f => [f.lat, f.lng]));
-      map.flyToBounds(bounds.pad(0.2), { duration: 1.0, maxZoom: 3 });
-    }
-
-    function toggleGhost() {
-      ghostMode = !ghostMode;
-      const btn = document.getElementById('ghostBtn');
-      const dot = document.getElementById('liveDot');
-      if (ghostMode) {
-        btn.textContent = '👻 Невидим';
-        dot.classList.add('ghost');
-        markers['me'].setOpacity(0.35);
-      } else {
-        btn.textContent = '👁 Виден';
-        dot.classList.remove('ghost');
-        markers['me'].setOpacity(1);
-      }
-      renderDock();
-    }
-
-    function sendBump(emoji) {
-      const el = document.createElement('div');
-      el.className = 'wave-burst';
-      el.textContent = emoji;
-      document.body.appendChild(el);
-      setTimeout(() => el.remove(), 950);
-      if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
-      if (tg && tg.sendData && selectedFriend && !selectedFriend.isMe) {
-        // Отправит событие боту, если WebApp открыт через Reply-кнопку
-        try {
-          tg.sendData(JSON.stringify({ type: 'bump', to: selectedFriend.name, emoji }));
-        } catch (e) {}
-      }
+      const list = Object.values(users);
+      if (!list.length) return;
+      map.flyToBounds(L.latLngBounds(list.map(u => [u.lat, u.lng])).pad(0.25), { maxZoom: 3.5 });
     }
 
     function locateMe() {
-      if (!navigator.geolocation) {
-        focusFriend('me');
-        return;
-      }
+      if (!navigator.geolocation) return showToast('Геолокация недоступна');
       navigator.geolocation.getCurrentPosition(pos => {
-        const me = friends.find(x => x.isMe);
+        const me = users[myId] || { id: myId, name: myName, emoji: '📍', color: '#22c55e' };
         me.lat = pos.coords.latitude;
         me.lng = pos.coords.longitude;
-        me.city = 'Твоя GPS-точка';
-        markers['me'].setLatLng([me.lat, me.lng]);
-        focusFriend('me');
-      }, () => focusFriend('me'), { enableHighAccuracy: true, timeout: 6000 });
+        me.city = 'GPS';
+        users[myId] = me;
+        renderUsers();
+        map.flyTo([me.lat, me.lng], 13);
+        fetch(`${FIREBASE_DB_URL}/bump_locations/${encodeURIComponent(myId)}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...me, updatedAt: Date.now() })
+        }).catch(() => {});
+      }, () => showToast('Разреши доступ к геолокации в браузере/Telegram'));
     }
 
-    // Имитация живого движения друзей по всему миру каждые 2.5 сек
-    setInterval(() => {
-      friends.forEach(f => {
-        if (f.isMe) return;
-        f.lat += (Math.random() - 0.5) * 0.08;
-        f.lng += (Math.random() - 0.5) * 0.08;
-        markers[f.id].setLatLng([f.lat, f.lng]);
-      });
-    }, 2500);
+    async function syncFirebase() {
+      const dot = document.getElementById('statusDot');
+      try {
+        const res = await fetch(`${FIREBASE_DB_URL}/bump_locations.json`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (data && typeof data === 'object') {
+          const valid = Object.values(data).filter(u => u && typeof u.lat === 'number' && typeof u.lng === 'number');
+          if (valid.length) {
+            users = Object.fromEntries(valid.map(u => [String(u.id), u]));
+            renderUsers();
+          }
+        }
+        dot.classList.remove('warn');
+      } catch (e) {
+        dot.classList.add('warn');
+      }
+    }
 
-    renderDock();
-    setTimeout(fitWorld, 300);
+    setLayer(0);
+    renderUsers();
+    setTimeout(fitWorld, 250);
+    syncFirebase();
+    setInterval(syncFirebase, 5000);
   </script>
 </body>
 </html>
